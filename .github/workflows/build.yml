@@ -236,8 +236,11 @@ jobs:
               -D CMAKE_BUILD_TYPE=Release
             e="build/swatplus-*"
           elif [ "$RUNNER_OS" == "Windows" ]; then
+            # static Intel Fortran + MSVC runtimes (/libs:static /threads),
+            # so the exe runs without oneAPI or VC++ redistributables installed
             cmake -B build -G Ninja \
               -D CMAKE_Fortran_COMPILER=${{ env.FC }} \
+              -D CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded \
               -D TAG=$RELEASE_VERSION \
               -D CMAKE_BUILD_TYPE=Release
             e="build/swatplus-*.exe"
