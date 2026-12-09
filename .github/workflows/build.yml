@@ -78,7 +78,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-15]
+        os: [ubuntu-latest, windows-latest, macos-26]
         toolchain:
           - {compiler: gcc, version: 13}
 
@@ -181,13 +181,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-15]
+        os: [ubuntu-latest, windows-latest, macos-26]
 
         toolchain:
           - {compiler: intel, version: '2025.2'}
           - {compiler: intel-classic, version: '2021.9'}
         exclude:
-          - os: macos-15
+          - os: macos-26
             toolchain: {compiler: intel, version: '2025.2'}
           - os: windows-latest
             toolchain: {compiler: intel-classic, version: '2021.9'}
