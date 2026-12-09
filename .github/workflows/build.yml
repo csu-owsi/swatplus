@@ -78,7 +78,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-26]
+        os: [ubuntu-latest, windows-latest, macos-26, macos-15-intel]
         toolchain:
           - {compiler: gcc, version: 13}
 
@@ -156,7 +156,7 @@ jobs:
       - name: upload
         uses: actions/upload-artifact@v4
         with:
-          name: gnu-${{ steps.build_exe.outputs.os }}
+          name: gnu-${{ matrix.os }}
           path: ${{ steps.build_exe.outputs.exez }}
 
       - name: Release
@@ -181,13 +181,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-26]
+        os: [ubuntu-latest, windows-latest, macos-26, macos-15-intel]
 
         toolchain:
           - {compiler: intel, version: '2025.2'}
           - {compiler: intel-classic, version: '2021.9'}
         exclude:
           - os: macos-26
+            toolchain: {compiler: intel, version: '2025.2'}
+          - os: macos-15-intel
             toolchain: {compiler: intel, version: '2025.2'}
           - os: windows-latest
             toolchain: {compiler: intel-classic, version: '2021.9'}
@@ -290,7 +292,7 @@ jobs:
       - name: upload
         uses: actions/upload-artifact@v4
         with:
-          name: intel-${{ steps.build_exe.outputs.os }}
+          name: intel-${{ matrix.os }}
           path: ${{ steps.build_exe.outputs.exez }}
 
       - name: Release
