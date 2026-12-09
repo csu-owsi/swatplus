@@ -1,0 +1,16 @@
+# Temporary: check which macOS runner labels get a runner in this org.
+name: macOS runner probe
+on:
+  push:
+    branches: [ci/macos15-win-ifx]
+    paths: [.github/workflows/macos-probe.yml]
+jobs:
+  probe:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-26, macos-15-intel]
+    steps:
+      - run: uname -a; sw_vers
