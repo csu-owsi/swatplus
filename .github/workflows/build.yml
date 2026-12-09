@@ -78,7 +78,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest, macos-26, macos-15-intel]
         toolchain:
           - {compiler: gcc, version: 13}
 
@@ -156,7 +156,7 @@ jobs:
       - name: upload
         uses: actions/upload-artifact@v4
         with:
-          name: gnu-${{ steps.build_exe.outputs.os }}
+          name: gnu-${{ matrix.os }}
           path: ${{ steps.build_exe.outputs.exez }}
 
       - name: Release
@@ -181,17 +181,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        # os: [ubuntu-latest, windows-latest, macos-latest]
-        
+        os: [ubuntu-latest, windows-latest, macos-26, macos-15-intel]
+
         toolchain:
           - {compiler: intel, version: '2025.2'}
           - {compiler: intel-classic, version: '2021.9'}
         exclude:
-          - os: macos-latest
+          - os: macos-26
             toolchain: {compiler: intel, version: '2025.2'}
-          # - os: windows-latest
-          #   toolchain: {compiler: intel-classic, version: '2021.9'}
+          - os: macos-15-intel
+            toolchain: {compiler: intel, version: '2025.2'}
+          - os: windows-latest
+            toolchain: {compiler: intel-classic, version: '2021.9'}
           - os: ubuntu-latest
             toolchain: {compiler: intel-classic, version: '2021.9'}
 
@@ -202,6 +203,10 @@ jobs:
           ref: '${{ github.event.inputs.rev }}'
         #   fetch-tags: true
         #   fetch-depth: 0
+
+      - name: MSVC environment (ifx on Windows needs the MSVC linker)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
 
       - name: Install Compiler
         uses: fortran-lang/setup-fortran@v1
@@ -233,8 +238,11 @@ jobs:
               -D CMAKE_BUILD_TYPE=Release
             e="build/swatplus-*"
           elif [ "$RUNNER_OS" == "Windows" ]; then
-            cmake -B build -G "MinGW Makefiles" \
+            # static Intel Fortran + MSVC runtimes (/libs:static /threads),
+            # so the exe runs without oneAPI or VC++ redistributables installed
+            cmake -B build -G Ninja \
               -D CMAKE_Fortran_COMPILER=${{ env.FC }} \
+              -D CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded \
               -D TAG=$RELEASE_VERSION \
               -D CMAKE_BUILD_TYPE=Release
             e="build/swatplus-*.exe"
@@ -253,9 +261,9 @@ jobs:
           # compile
           cmake --build build --parallel 4
 
-          exebase=`basename -s .exe build/swatplus-*`
-          exez="${exebase}.zip"
           exe=`ls $e`
+          exebase=`basename -s .exe $exe`
+          exez="${exebase}.zip"
 
           echo $exe
           echo $exez
@@ -284,7 +292,7 @@ jobs:
       - name: upload
         uses: actions/upload-artifact@v4
         with:
-          name: intel-${{ steps.build_exe.outputs.os }}
+          name: intel-${{ matrix.os }}
           path: ${{ steps.build_exe.outputs.exez }}
 
       - name: Release
