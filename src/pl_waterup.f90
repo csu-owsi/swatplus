@@ -66,6 +66,9 @@
                              !          |content (1 at or above 25% of available water)
       real :: satco = 0.     !          | 
       real :: scparm = 0.    !          |  
+      real :: rz_sat = 0.    !mm        |root-weighted thickness x layer saturation (st-fc)/(ul-fc) >= 0
+      real :: frac = 0.      !none      |fraction of soil layer k inside the root zone
+      real :: rz_thk = 0.    !mm        |rooted thickness of the root zone
       real :: reduc_salt = 0.                                                !rtb salt
       real :: reduc_salt_min = 0.                                            !rtb salt
       real :: sw_decrease = 0.                                               !rtb salt
@@ -80,9 +83,34 @@
       j = ihru
       idp = pcom(j)%plcur(ipl)%idplt
        
-      !! compute aeration stress
-      if (soil(j)%sw > soil(j)%sumfc) then
-        satco = (soil(j)%sw - soil(j)%sumfc) / (soil(j)%sumul - soil(j)%sumfc)
+      !! compute aeration stress from the water in the root zone (not the whole profile)
+      !! the layer that holds the root tip counts in proportion to the rooted thickness;
+      !! layer 1 always counts, so a plant with no roots yet sees the surface layer.
+      !! EXPERIMENT: each layer's saturation (st-fc)/(ul-fc) is taken separately and
+      !! clipped at 0 before the thickness-weighted root-zone mean, so water below field
+      !! capacity in one layer cannot cancel saturation in another.
+      rz_sat = 0.
+      rz_thk = 0.
+      do k = 1, soil(j)%nly
+        if (k == 1) then
+          frac = 1.
+        else if (soil(j)%phys(k)%thick > 1.e-6) then
+          frac = (pcom(j)%plg(ipl)%root_dep - soil(j)%phys(k-1)%d) / soil(j)%phys(k)%thick
+          frac = Max (0., Min (1., frac))
+        else
+          frac = 0.
+        end if
+        if (frac <= 0.) exit
+        if (soil(j)%phys(k)%st > soil(j)%phys(k)%fc .and.                         &
+                       soil(j)%phys(k)%ul - soil(j)%phys(k)%fc > 1.e-6) then
+          rz_sat = rz_sat + frac * soil(j)%phys(k)%thick *                         &
+            Min (1., (soil(j)%phys(k)%st - soil(j)%phys(k)%fc) / (soil(j)%phys(k)%ul - soil(j)%phys(k)%fc))
+        end if
+        rz_thk = rz_thk + frac * soil(j)%phys(k)%thick
+        if (frac < 1.) exit
+      end do
+      if (rz_sat > 1.e-6 .and. rz_thk > 1.e-6) then
+        satco = rz_sat / rz_thk
         scparm = 100. * (satco - pldb(idp)%aeration) / (1.0001 - pldb(idp)%aeration)
         if (scparm > 0.) then
           pcom(j)%plstr(ipl)%strsa = 1. - (scparm / (scparm + Exp(2.9014 - .03867 * scparm)))
