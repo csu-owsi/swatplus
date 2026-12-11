@@ -81,12 +81,12 @@
       j = ihru
       idp = pcom(j)%plcur(ipl)%idplt
        
-      !! compute aeration stress from the water in the root zone (not the whole profile)
-      !! the layer that holds the root tip counts in proportion to the rooted thickness;
-      !! layer 1 always counts, so a plant with no roots yet sees the surface layer.
-      !! EXPERIMENT: each layer's saturation (st-fc)/(ul-fc) is taken separately and
-      !! clipped at 0 before the thickness-weighted root-zone mean, so water below field
-      !! capacity in one layer cannot cancel saturation in another.
+      !! compute aeration stress from the water in the root zone (not the whole profile).
+      !! each rooted layer's saturation (st-fc)/(ul-fc), limited to 0..1, is averaged over
+      !! the root zone weighted by rooted thickness, so water below field capacity in one
+      !! layer cannot cancel saturation in another. the layer that holds the root tip
+      !! counts in proportion to its rooted thickness; layer 1 always counts, so a plant
+      !! with no roots yet sees the surface layer.
       rz_sat = 0.
       rz_thk = 0.
       do k = 1, soil(j)%nly
