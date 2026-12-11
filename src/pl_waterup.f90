@@ -64,9 +64,10 @@
       real :: wuse = 0.      !mm H2O    |water uptake by plants in each soil layer
       real :: satco = 0.     !          | 
       real :: scparm = 0.    !          |  
+      real :: rz_sat = 0.    !mm        |root-weighted thickness x layer saturation (st-fc)/(ul-fc) >= 0
       real :: frac = 0.      !none      |fraction of soil layer k inside the root zone
+      real :: rz_thk = 0.    !mm        |rooted thickness of the root zone
       real :: rz_tmp = 0.    !deg C*mm  |thickness-weighted soil temperature of the root zone
-      real :: rz_thk = 0.    !mm        |root zone thickness used for rz_tmp
       real :: t_rz = 0.      !deg C     |root-zone soil temperature
       real :: tfac = 0.      !none      |fraction of the aeration stress applied (0-1)
       real, parameter :: aer_t50 = 10.  !deg C |root-zone soil temp at which half the aeration stress applies
@@ -85,9 +86,37 @@
       j = ihru
       idp = pcom(j)%plcur(ipl)%idplt
        
-      !! compute aeration stress
-      if (soil(j)%sw > soil(j)%sumfc) then
-        satco = (soil(j)%sw - soil(j)%sumfc) / (soil(j)%sumul - soil(j)%sumfc)
+      !! compute aeration stress from the water in the root zone (not the whole profile).
+      !! each rooted layer's saturation (st-fc)/(ul-fc), limited to 0..1, is averaged over
+      !! the root zone weighted by rooted thickness, so water below field capacity in one
+      !! layer cannot cancel saturation in another. the layer that holds the root tip
+      !! counts in proportion to its rooted thickness; layer 1 always counts, so a plant
+      !! with no roots yet sees the surface layer. the same loop sums the root-zone soil
+      !! temperature used below to scale the stress.
+      rz_sat = 0.
+      rz_tmp = 0.
+      rz_thk = 0.
+      do k = 1, soil(j)%nly
+        if (k == 1) then
+          frac = 1.
+        else if (soil(j)%phys(k)%thick > 1.e-6) then
+          frac = (pcom(j)%plg(ipl)%root_dep - soil(j)%phys(k-1)%d) / soil(j)%phys(k)%thick
+          frac = Max (0., Min (1., frac))
+        else
+          frac = 0.
+        end if
+        if (frac <= 0.) exit
+        if (soil(j)%phys(k)%st > soil(j)%phys(k)%fc .and.                         &
+                       soil(j)%phys(k)%ul - soil(j)%phys(k)%fc > 1.e-6) then
+          rz_sat = rz_sat + frac * soil(j)%phys(k)%thick *                         &
+            Min (1., (soil(j)%phys(k)%st - soil(j)%phys(k)%fc) / (soil(j)%phys(k)%ul - soil(j)%phys(k)%fc))
+        end if
+        rz_tmp = rz_tmp + frac * soil(j)%phys(k)%thick * soil(j)%phys(k)%tmp
+        rz_thk = rz_thk + frac * soil(j)%phys(k)%thick
+        if (frac < 1.) exit
+      end do
+      if (rz_sat > 1.e-6 .and. rz_thk > 1.e-6) then
+        satco = rz_sat / rz_thk
         scparm = 100. * (satco - pldb(idp)%aeration) / (1.0001 - pldb(idp)%aeration)
         if (scparm > 0.) then
           pcom(j)%plstr(ipl)%strsa = 1. - (scparm / (scparm + Exp(2.9014 - .03867 * scparm)))
@@ -96,25 +125,7 @@
           !! logistic in temperature, half strength at aer_t50; none at or below 0 C.
           !! aer_t50 and aer_w are first estimates (Goodwater Creek Field 1 winter wheat)
           !! to be refined with more cold-annual crop data.
-          !! root-zone temperature: thickness-weighted over the rooted layers; the layer that
-          !! holds the root tip counts in proportion to the rooted thickness, and layer 1
-          !! always counts, so a plant with no roots yet sees the surface layer.
-          rz_tmp = 0.
-          rz_thk = 0.
-          do k = 1, soil(j)%nly
-            if (k == 1) then
-              frac = 1.
-            else if (soil(j)%phys(k)%thick > 1.e-6) then
-              frac = (pcom(j)%plg(ipl)%root_dep - soil(j)%phys(k-1)%d) / soil(j)%phys(k)%thick
-              frac = Max (0., Min (1., frac))
-            else
-              frac = 0.
-            end if
-            if (frac <= 0.) exit
-            rz_tmp = rz_tmp + frac * soil(j)%phys(k)%thick * soil(j)%phys(k)%tmp
-            rz_thk = rz_thk + frac * soil(j)%phys(k)%thick
-            if (frac < 1.) exit
-          end do
+          !! root-zone temperature rz_tmp/rz_thk comes from the root-zone loop above.
           tfac = 1.
           if (rz_thk > 1.e-6) then
             t_rz = rz_tmp / rz_thk
