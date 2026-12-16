@@ -420,10 +420,12 @@
           if (soil(j)%phys(i_sep(j))%tmp > 0.) call sep_biozone     
         endif
 
-        !! a cold annual is dormant (no heat units, growth, nutrient
-        !! or water uptake) on any day the mean air temperature is <= 0 C or a
-        !! soil layer starting above 50 mm is frozen; otherwise it is active.
-        !! replaces the day-length dormancy in pl_dormant for cold annuals.
+        !! a cold annual with gro_trig = thawed_gro in plants.plt is dormant (no
+        !! heat units, growth, nutrient or water uptake) on any day the mean air
+        !! temperature is <= 0 C or a soil layer starting above 50 mm is frozen;
+        !! otherwise it is active.  it replaces the day-length dormancy of
+        !! pl_dormant, which pl_grow calls only for gro_trig = temp_gro, so cold
+        !! annuals left at temp_gro keep the day-length dormancy.
         top_frozen = .false.
         dep_top = 0.
         do ly = 1, soil(j)%nly
@@ -433,7 +435,9 @@
         end do
         do ipl = 1, pcom(j)%npl
           idp = pcom(j)%plcur(ipl)%idplt
-          if (pcom(j)%plcur(ipl)%gro == "y" .and. pldb(idp)%typ == "cold_annual") then
+          !if (pcom(j)%plcur(ipl)%gro == "y" .and. pldb(idp)%typ == "cold_annual") then
+          if (pcom(j)%plcur(ipl)%gro == "y" .and. pldb(idp)%typ == "cold_annual" .and.     &
+                                                  pldb(idp)%trig == "thawed_gro") then
             if (w%tave <= 0. .or. top_frozen) then
               if (pcom(j)%plcur(ipl)%idorm == "n") pcom(j)%plstr(ipl)%strsw = 1.
               pcom(j)%plcur(ipl)%idorm = "y"

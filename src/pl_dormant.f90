@@ -25,10 +25,13 @@
       iwst = ob(iob)%wst
       iwgn = wst(iwst)%wco%wgn
 
-      !! cold annual dormancy is set daily in hru_control from air
-      !! temperature and frozen surface soil, not from day length. heat units are
-      !! never reset.
-      if (pldb(idp)%typ == "cold_annual") return
+      !!! cold annual dormancy is set daily in hru_control from air
+      !!! temperature and frozen surface soil, not from day length. heat units are
+      !!! never reset.
+      !if (pldb(idp)%typ == "cold_annual") return
+      !! a cold annual with gro_trig = thawed_gro never gets here: pl_grow calls
+      !! pl_dormant only for gro_trig = temp_gro, and hru_control sets its
+      !! dormancy from air temperature and frozen surface soil instead.
 
       !! check for beginning of dormant season
       if (pcom(j)%plcur(ipl)%idorm == "n" .and. wst(iwst)%weat%daylength - dormhr(j) < wgn_pms(iwgn)%daylmn) then
