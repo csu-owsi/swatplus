@@ -10,6 +10,7 @@
         integer :: src_obj = 0
         real :: app_t_ha = 0.
         integer :: app_method = 0
+        integer :: iac = 0                  !action number in the manure demand decision table
       end type manure_demand_amount
       type (manure_demand_amount) :: manure_amtz
       
@@ -25,13 +26,14 @@
       type manure_source_objects
         integer :: num = 0                      !source object number
         character (len=3) :: mois_typ = ""      !wet or dry
-        character (len=25) :: manure_typ = ""   !points to fertilizer.frt
+        character (len=25) :: manure_typ = ""   !points to manure_db.frt (was fertilizer.frt)
         real :: lat = 0.                        !latitude
         real :: long = 0.                       !longitude
         real :: stor_init = 0.                  !initial storage - tons
         real :: stor_max = 0.                   !maximum storage - tons
         real, dimension (12) :: prod_mon = 0.   !average monthly manure produced - tons/month
-        integer :: fertdb = 0                   !fertilizer database number (fertilizer.frt)
+        !integer :: fertdb = 0                   !fertilizer database number (fertilizer.frt)
+        integer :: imanu = 0                    !manure database number (manure_db.frt)
         type (source_manure_output) :: bal_d    !daily amount - storage, produced, withdrawn from the source - tons
         type (source_manure_output) :: bal_m    !monthly amount - storage, produced, withdrawn from the source - tons
         type (source_manure_output) :: bal_y    !yearly amount - storage, produced, withdrawn from the source - tons

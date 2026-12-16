@@ -68,13 +68,29 @@
                    mallo(imro)%src(i)%lat, mallo(imro)%src(i)%long, mallo(imro)%src(i)%stor_init,       & 
                    mallo(imro)%src(i)%stor_max, mallo(imro)%src(i)%prod_mon
             
-            !xwalk fert name with fertilizer data base
-            do idb = 1, db_mx%fertparm
-              if (mallo(imro)%src(i)%manure_typ == fertdb(idb)%fertnm) then
-                mallo(imro)%src(i)%fertdb = idb
+            !!xwalk fert name with fertilizer data base
+            !do idb = 1, db_mx%fertparm
+            !  if (mallo(imro)%src(i)%manure_typ == fertdb(idb)%fertnm) then
+            !    mallo(imro)%src(i)%fertdb = idb
+            !    exit
+            !  endif
+            !end do
+            !! FG - start storage at its initial value (stor_init was read but never used)
+            mallo(imro)%src(i)%bal_d%stor = mallo(imro)%src(i)%stor_init
+
+            !! FG - manure is applied with pl_manure, so xwalk the manure name with
+            !! the manure data base (as the manu operation does in read_mgtops)
+            do idb = 1, db_mx%manureparm
+              if (mallo(imro)%src(i)%manure_typ == manure_db(idb)%name) then
+                mallo(imro)%src(i)%imanu = idb
                 exit
               endif
             end do
+            if (mallo(imro)%src(i)%imanu == 0) then
+              write (9001,*) "WARNING: manure_allo.mnu source ", i, " manure type ",          &
+                trim(mallo(imro)%src(i)%manure_typ), " is not in manure_db.frt;",             &
+                " no manure will be applied from this source."
+            end if
           end do
           
           !! read demand object data
