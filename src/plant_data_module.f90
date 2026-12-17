@@ -30,7 +30,7 @@
                                          !                  |warm_annual_tuber
                                          !                  |cold_annual_tuber
                                          !                  |perennial
-        character(len=18) :: trig = ""   !none              |phenology trigger
+        character(len=18) :: trig = ""   !none              |phenology trigger: temp_gro, moisture_gro, or thawed_gro (cold annual dormant only when air or surface soil is frozen)
                                          !                  |moisture_gro
                                          !                  |temp_gro
         real :: nfix_co = 0.             !none              |n fixation coefficient (0.5 legume; 0 non-legume)
