@@ -647,6 +647,9 @@ def resolve_cli_indirection(referenced, dataset_dir):
 OPEN_RE = re.compile(r'^open\s*\(\s*([^,]+?)\s*,\s*file\s*=\s*([^,)]+)', re.IGNORECASE)
 INQUIRE_RE = re.compile(r'^inquire\s*\(\s*file\s*=\s*([^,)]+)', re.IGNORECASE)
 READ_HEAD_RE = re.compile(r'^read\s*\(', re.IGNORECASE)
+# Stands in for the variable list of a formatted (non-list-directed) read: it consumes one
+# whole record, whose tokens are not type-checked.
+FMT_RECORD = '<formatted record>'
 DO_RE = re.compile(r'^do\b', re.IGNORECASE)
 BARE_DO_RE = re.compile(r'^do\s*$', re.IGNORECASE)  # 'do' with no control clause: one-shot
                                                       # exit-based idiom, not a real repeating loop
@@ -776,6 +779,8 @@ def resolve_expr_type(expr, local_vars, used_modules, module_vars, types):
 def resolve_varlist(varlist_text, local_vars, used_modules, module_vars, types):
     """Returns (flat_field_types, ok) where flat_field_types is a list of
        'real'/'integer'/'character'/'logical'/'repeat', or (None, False) if unresolvable."""
+    if varlist_text == FMT_RECORD:
+        return ['character'], True
     items = split_top_level(varlist_text, ',')
     flat = []
     for item in items:
@@ -1100,9 +1105,16 @@ def scan_subroutines(files, types, module_vars, type_defaults, var_to_type, coun
                 mr = parse_read_statement(s2)
                 if mr:
                     unit, is_ld, varlist = mr
-                    if is_ld:
-                        do_depth = sum(1 for x in do_stack if x)
-                        read_events.append((l2, unit, do_depth, branch_sig(), varlist))
+                    # if is_ld:
+                    #     do_depth = sum(1 for x in do_stack if x)
+                    #     read_events.append((l2, unit, do_depth, branch_sig(), varlist))
+                    # A formatted read ('(a)' title/header lines, e.g. carbon_bsn_read) still
+                    # consumes one record; skipping it shifted every later read up a line, so
+                    # the title line was checked as the data row. Record it as a whole-line
+                    # read (FMT_RECORD resolves to a single character field: no token checks).
+                    do_depth = sum(1 for x in do_stack if x)
+                    read_events.append((l2, unit, do_depth, branch_sig(),
+                                        varlist if is_ld else FMT_RECORD))
                     i += 1
                     continue
                 i += 1
