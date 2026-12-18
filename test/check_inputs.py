@@ -542,14 +542,50 @@ def resolve_default_filename(file_expr, type_defaults, var_to_type):
     lit_m = re.match(r'''^(['"])(.*)\1$''', file_expr)
     if lit_m:
         return lit_m.group(2)
+    # if '%' not in file_expr:
+    #     return None
     if '%' not in file_expr:
-        return None
+        # a local variable whose name is built from another input file's name
+        # (carbon_bsn_read: carbon_lyr = carbon.bsn with "_lyr" before the extension)
+        return DERIVED_FILENAMES.get(file_expr)
     base, field = file_expr.split('%', 1)
     base, field = base.strip(), field.strip()
     tname = var_to_type.get(base)
     if tname is None:
         return None
     return type_defaults.get(tname, {}).get(field)
+
+
+# {local variable: filename} for file names built at run time from another input file's
+# name; filled by scan_derived_filenames() before any open() is resolved.
+DERIVED_FILENAMES = {}
+
+# NAME = BASE(1:k) // "SUFFIX" // trim(BASE(k:)), e.g.
+#   carbon_lyr = in_basin%carbon_bsn(1:idot-1) // "_lyr" // trim(in_basin%carbon_bsn(idot:))
+DERIVED_ASSIGN_RE = re.compile(
+    r'''^([a-z_]\w*)\s*=\s*([a-z_]\w*%[a-z_]\w*)\s*\(\s*1\s*:[^)]*\)\s*//\s*(['"])([^'"]*)\3'''
+    r'''\s*//\s*(?:trim\s*\(\s*)?\2\s*\(''', re.IGNORECASE)
+
+
+def scan_derived_filenames(files, type_defaults, var_to_type):
+    """Find local variables assigned a filename built from another input file's default
+       name by inserting a suffix before its extension, and record the resulting default
+       filename (carbon_lyr -> carbon_lyr.bsn). A variable name that two routines derive
+       differently is left out (ambiguous), so such opens stay unresolved, as before."""
+    found = {}
+    for path in files:
+        for _, text in read_logical_lines(path):
+            m = DERIVED_ASSIGN_RE.match(text.strip())
+            if not m:
+                continue
+            base_fn = resolve_default_filename(m.group(2).lower(), type_defaults, var_to_type)
+            if not base_fn:
+                continue
+            root, dot, ext = base_fn.rpartition('.')
+            fn = (root + m.group(4) + dot + ext) if dot else (base_fn + m.group(4))
+            found.setdefault(m.group(1).lower(), set()).add(fn)
+    DERIVED_FILENAMES.clear()
+    DERIVED_FILENAMES.update({v: fns.pop() for v, fns in found.items() if len(fns) == 1})
 
 
 def parse_file_cio(path):
@@ -682,6 +718,34 @@ def find_matching_paren(text, open_idx):
             if depth == 0:
                 return i
     return -1
+
+
+EXIT_RE = re.compile(r'^exit\s*$', re.IGNORECASE)
+
+
+def bare_do_repeats(lines, i):
+    """lines[i] is a bare 'do'. SWAT+ wraps one-shot reads in a bare 'do' (title, header,
+       data, often each followed by 'if (eof < 0) exit', and usually a final 'exit'), but a bare
+       'do' that reads one row per pass until end of file (carbon_bsn_read's carbon_lyr.bsn
+       rows) is a real repeating loop. True when the loop holds exactly one read at its own
+       level and the statement before its 'end do' is not a bare 'exit'."""
+    depth = 0
+    prev = ''
+    n_reads = 0
+    for _, t in lines[i + 1:]:
+        st = t.strip()
+        if not st:
+            continue
+        if DO_RE.match(st):
+            depth += 1
+        elif END_DO_RE.match(st) or CONTINUE_RE.match(st):
+            if depth == 0:
+                return n_reads == 1 and not EXIT_RE.match(prev)
+            depth -= 1
+        elif depth == 0 and READ_HEAD_RE.match(st):
+            n_reads += 1
+        prev = st
+    return False
 
 
 def parse_read_statement(text):
@@ -1074,7 +1138,8 @@ def scan_subroutines(files, types, module_vars, type_defaults, var_to_type, coun
                     i += 1
                     continue
                 if DO_RE.match(s2):
-                    do_stack.append(not BARE_DO_RE.match(s2))
+                    # do_stack.append(not BARE_DO_RE.match(s2))
+                    do_stack.append(not BARE_DO_RE.match(s2) or bare_do_repeats(lines, i))
                     i += 1
                     continue
                 if END_DO_RE.match(s2) or CONTINUE_RE.match(s2):
@@ -2249,6 +2314,7 @@ def main():
     types, module_vars = parse_all_types_and_module_vars(src_files)
     type_defaults, var_to_type = parse_default_filenames(
         os.path.join(args.repo, "src", "input_file_module.f90"))
+    scan_derived_filenames(src_files, type_defaults, var_to_type)
     count_registry = scan_count_registry(src_files, types, module_vars)
     schemas, unclosed_reuse = scan_subroutines(
         src_files, types, module_vars, type_defaults, var_to_type, count_registry)
